@@ -1,0 +1,6 @@
+import{createClient,createAccount}from'genlayer-js';import{testnetBradbury}from'genlayer-js/chains';
+export const CONTRACT=(process.env.NEXT_PUBLIC_CONTRACT_ADDRESS||'0x90bCfB7CE474c100a7595A11F8d4b1eb7ef2c34c')as`0x${string}`;
+export const EXPLORER='https://explorer-bradbury.genlayer.com/transactions';const endpoint='https://rpc-bradbury.genlayer.com';const reader:any=createClient({chain:testnetBradbury,endpoint,account:createAccount()});let wallet:any;
+export async function connect(){const p:any=(window as any).ethereum;if(!p)throw Error('Install Rabby or MetaMask');const[a]=await p.request({method:'eth_requestAccounts'});if((await p.request({method:'eth_chainId'})).toLowerCase()!=='0x107d')await p.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x107d'}]});wallet=createClient({chain:testnetBradbury,endpoint,account:a,provider:p});return a}
+export const read=(name:string,args:any[]=[])=>reader.readContract({address:CONTRACT,functionName:name,args});
+export async function write(name:string,args:any[]=[]){if(!wallet)throw Error('Connect custody wallet');const hash=await wallet.writeContract({address:CONTRACT,functionName:name,args,value:BigInt(0)});await wallet.waitForTransactionReceipt({hash,status:'ACCEPTED',retries:100,interval:5000});return hash}

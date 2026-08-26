@@ -10,4 +10,7 @@ def test_unreachable_manifest_or_recipient_is_disputed():
 def test_missing_requirement_creates_gap():assert gate()('RECEIVED',['recipient checksum'],True,True)=='GAP'
 def test_complete_two_sided_record_can_be_received():assert gate()('RECEIVED',[],True,True)=='RECEIVED'
 def test_outcome_drivers_are_inside_consensus():
- for x in ('Frozen requirements:','Fetched manifest:','Fetched recipient attestation:','run_nondet_unsafe'):assert x in S
+ for x in ('origin manifest','independent recipient attestation','run_nondet_unsafe','leader.calldata==run()','manifest_record','attestation_record'):assert x in S
+def test_counterparties_are_independent_and_persisted():
+ assert 'Independent recipient wallet required' in S
+ for x in ('originWallet','recipientWallet','manifestRecord','attestationRecord'):assert x in S

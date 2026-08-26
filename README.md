@@ -31,11 +31,11 @@ These labels are computed from validator-agreed evidence. The sender never gets 
 
 ### Before departure
 
-Call `plot_transfer` with a transfer ID, route context, frozen requirements, and the public manifest URL. The contract retrieves and preserves the manifest rather than trusting a pasted summary.
+Call `plot_transfer` from the origin wallet with a transfer ID, route context, frozen requirements, and the public manifest URL. That wallet is permanently bound to the manifest side of the route.
 
 ### At destination
 
-The recipient publishes its record. Call `acknowledge_handoff` with that attestation URL. Validators independently fetch both ends of the route and agree on verified and missing requirements.
+The recipient publishes its record and calls `acknowledge_handoff` from a **different wallet**. The contract rejects self-acknowledgement, binds that second wallet to the destination record, freezes both retrieved documents, and asks validators to agree on the exact verified and missing requirement ledger.
 
 ### During an audit
 
@@ -61,6 +61,6 @@ Call `get_transfer`. The response is the receipt: source snapshots, requirement 
 The interface is configured with `NEXT_PUBLIC_CONTRACT_ADDRESS`. Use the repository tests and GenVM lint before moving a new build onto Bradbury.
 
 **Atlas coordinate**  
-Bradbury · `0x90bCfB7CE474c100a7595A11F8d4b1eb7ef2c34c`
+Bradbury · `0x2d2277BB368726C9535636BB1a2F174e38e67325`
 
 > A transfer is complete only when the destination can prove what it accepted.

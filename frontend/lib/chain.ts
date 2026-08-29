@@ -1,5 +1,5 @@
 import{createClient,createAccount}from'genlayer-js';import{studionet}from'genlayer-js/chains';
-export const CONTRACT=(process.env.NEXT_PUBLIC_CONTRACT_ADDRESS||'0xC565089319D3363A6F6e6fCD707D60EbCF2f85fC')as`0x${string}`;
+export const CONTRACT=(process.env.NEXT_PUBLIC_CONTRACT_ADDRESS||'0xC1E6171B5130832b7565B5f05dAaC603B5750F3F')as`0x${string}`;
 export const EXPLORER='https://explorer-studio.genlayer.com/tx';const endpoint='https://studio.genlayer.com/api';const reader:any=createClient({chain:studionet,endpoint,account:createAccount()});let wallet:any;
 export async function connect(){const p:any=(window as any).ethereum;if(!p)throw Error('Install Rabby or MetaMask');const[a]=await p.request({method:'eth_requestAccounts'});if((await p.request({method:'eth_chainId'})).toLowerCase()!=='0xf22f')await p.request({method:'wallet_switchEthereumChain',params:[{chainId:'0xf22f'}]});wallet=createClient({chain:studionet,endpoint,account:a,provider:p});return a}
 export const read=(name:string,args:any[]=[])=>reader.readContract({address:CONTRACT,functionName:name,args});

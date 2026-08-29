@@ -3,70 +3,69 @@ from genlayer import *
 from dataclasses import dataclass
 import json
 ERR='[EXPECTED]'
-def clean(v,n=1800):return str(v or '').strip()[:n]
-def dump(v):return json.dumps(list(v),separators=(',',':'))
-def load(v):
- try:return json.loads(v or '[]')
- except Exception:return []
-def custody_gate(missing,mismatched,manifest_ok,attestation_ok):
- if not manifest_ok or not attestation_ok or mismatched:return 'DISPUTED'
- return 'GAP' if missing else 'RECEIVED'
+def clean(v,n=1800): return str(v or '').strip()[:n]
+def counterseal_gate(rs,ins,accepts,passes,exceptions):
+ if not rs or not ins:return 'AWAITING_SIGNATURES'
+ if not accepts or not passes or exceptions:return 'BLOCKED'
+ return 'COUNTERSEALED'
 @allow_storage
 @dataclass
-class Transfer:
- id:str;origin:str;destination:str;title:str;manifest_url:str;requirements:str;attestation_url:str;status:str;owner:str;seq:u256
+class Pact:
+ id:str;issuer:str;recipient:str;inspector:str;subject:str;obligations:str;delivery_hash:str;recipient_statement:str;inspector_statement:str;status:str;seq:u256
 @allow_storage
 @dataclass
-class Receipt:
- transfer_id:str;status:str;missing:str;mismatched:str;verified:str;rationale:str;confidence:u256;origin_wallet:str;recipient_wallet:str;manifest_snapshot:str;attestation_snapshot:str
-class CustodyAtlas(gl.Contract):
- transfers:TreeMap[str,Transfer];receipts:TreeMap[str,Receipt];order:DynArray[str];count:u256
+class Verdict:
+ pact_id:str;gate:str;satisfied:str;exceptions:str;rationale:str;confidence:u256;issuer:str;recipient:str;inspector:str
+class Counterseal(gl.Contract):
+ pacts:TreeMap[str,Pact];verdicts:TreeMap[str,Verdict];order:DynArray[str];count:u256
  def __init__(self):self.count=u256(0)
- def _get(self,i):
-  try:return self.transfers[i]
-  except Exception:raise gl.vm.UserError(f'{ERR} Transfer not found')
+ def _pact(self,i):
+  try:return self.pacts[i]
+  except Exception:raise gl.vm.UserError(f'{ERR} Pact not found')
  @gl.public.view
- def get_transfer(self,i:str)->dict:
-  x=self._get(i);return {'id':x.id,'origin':x.origin,'destination':x.destination,'recordTitle':x.title,'manifestUrl':x.manifest_url,'requirements':load(x.requirements),'attestationUrl':x.attestation_url,'status':x.status,'owner':x.owner,'seq':int(x.seq)}
+ def get_pact(self,i:str)->dict:
+  p=self._pact(i);return {'id':p.id,'issuer':p.issuer,'recipient':p.recipient,'inspector':p.inspector,'subject':p.subject,'obligations':json.loads(p.obligations),'deliveryHash':p.delivery_hash,'recipientStatement':p.recipient_statement,'inspectorStatement':p.inspector_statement,'status':p.status,'seq':int(p.seq)}
  @gl.public.view
- def get_receipt(self,i:str)->dict:
-  try:r=self.receipts[i]
-  except Exception:raise gl.vm.UserError(f'{ERR} Receipt not found')
-  return {'transferId':r.transfer_id,'status':r.status,'missing':load(r.missing),'mismatched':load(r.mismatched),'verified':load(r.verified),'rationale':r.rationale,'confidence':int(r.confidence),'originWallet':r.origin_wallet,'recipientWallet':r.recipient_wallet,'manifestSnapshot':r.manifest_snapshot,'attestationSnapshot':r.attestation_snapshot}
+ def get_verdict(self,i:str)->dict:
+  try:v=self.verdicts[i]
+  except Exception:raise gl.vm.UserError(f'{ERR} Verdict not found')
+  return {'pactId':v.pact_id,'gate':v.gate,'satisfied':json.loads(v.satisfied),'exceptions':json.loads(v.exceptions),'rationale':v.rationale,'confidence':int(v.confidence),'issuer':v.issuer,'recipient':v.recipient,'inspector':v.inspector}
  @gl.public.view
- def get_transfers_page(self,offset:u256,limit:u256)->dict:
-  s=int(offset);return {'items':[self.get_transfer(self.order[i]) for i in range(s,min(s+min(int(limit),30),int(self.count)))],'total':int(self.count)}
+ def get_pacts_page(self,offset:u256,limit:u256)->dict:
+  s=int(offset);return {'items':[self.get_pact(self.order[i]) for i in range(s,min(s+min(int(limit),30),int(self.count)))],'total':int(self.count)}
  @gl.public.write
- def plot_transfer(self,transfer_id:str,origin:str,destination:str,record_title:str,manifest_url:str,requirements:list[str])->None:
-  transfer_id=clean(transfer_id,64);record_title=clean(record_title,220);manifest_url=clean(manifest_url,500);requirements=[clean(v,400) for v in requirements[:16] if len(clean(v,400))>=8]
-  if not transfer_id or not origin or not destination or len(record_title)<10 or len(requirements)<2 or not manifest_url.startswith('https://'):raise gl.vm.UserError(f'{ERR} Complete public manifest required')
-  try:self.transfers[transfer_id];raise gl.vm.UserError(f'{ERR} Transfer exists')
+ def open_pact(self,pact_id:str,recipient:str,inspector:str,subject:str,obligations:list[str],delivery_hash:str)->None:
+  pact_id=clean(pact_id,64);recipient=clean(recipient,44).lower();inspector=clean(inspector,44).lower();issuer=gl.message.sender_address.as_hex.lower();obligations=[clean(x,360) for x in obligations[:12] if len(clean(x,360))>=8];delivery_hash=clean(delivery_hash,100)
+  if not pact_id or len(clean(subject,220))<10 or len(obligations)<2:raise gl.vm.UserError(f'{ERR} Complete pact required')
+  if not recipient.startswith('0x') or not inspector.startswith('0x'):raise gl.vm.UserError(f'{ERR} Named recipient and inspector required')
+  if len({issuer,recipient,inspector})!=3:raise gl.vm.UserError(f'{ERR} Issuer, recipient, and inspector must be independent')
+  if not delivery_hash.startswith('sha256:') or len(delivery_hash)<20:raise gl.vm.UserError(f'{ERR} Immutable delivery hash required')
+  try:self.pacts[pact_id];raise gl.vm.UserError(f'{ERR} Pact already exists')
   except gl.vm.UserError:raise
   except Exception:pass
-  self.transfers[transfer_id]=Transfer(transfer_id,clean(origin,100),clean(destination,100),record_title,manifest_url,dump(requirements),'','IN_TRANSIT',gl.message.sender_address.as_hex,self.count);self.order.append(transfer_id);self.count+=u256(1)
+  self.pacts[pact_id]=Pact(pact_id,issuer,recipient,inspector,clean(subject,220),json.dumps(obligations,separators=(',',':')),delivery_hash,'','','AWAITING_RECIPIENT',self.count);self.order.append(pact_id);self.count+=u256(1)
  @gl.public.write
- def acknowledge_handoff(self,transfer_id:str,recipient_attestation_url:str)->None:
-  x=self._get(transfer_id);recipient=gl.message.sender_address.as_hex;url=clean(recipient_attestation_url,500)
-  if x.status!='IN_TRANSIT' or x.owner==recipient:raise gl.vm.UserError(f'{ERR} Independent open recipient required')
-  if not url.startswith('https://'):raise gl.vm.UserError(f'{ERR} Public attestation URL required')
-  manifest_url=str(x.manifest_url);title=str(x.title);requirements=list(load(x.requirements))
+ def sign_receipt(self,pact_id:str,accepts:bool,received_hash:str,exceptions:list[str])->None:
+  p=self._pact(pact_id);sender=gl.message.sender_address.as_hex.lower()
+  if sender!=p.recipient:raise gl.vm.UserError(f'{ERR} Only the named recipient may sign')
+  if p.recipient_statement:raise gl.vm.UserError(f'{ERR} Recipient statement already frozen')
+  p.recipient_statement=json.dumps({'accepts':bool(accepts),'receivedHash':clean(received_hash,100),'exceptions':[clean(x,300) for x in exceptions[:12] if clean(x,300)],'signer':sender},separators=(',',':'),sort_keys=True);p.status='AWAITING_INSPECTOR';self.pacts[pact_id]=p
+ @gl.public.write
+ def sign_inspection(self,pact_id:str,passes:bool,observed_hash:str,findings:list[str])->None:
+  p=self._pact(pact_id);sender=gl.message.sender_address.as_hex.lower()
+  if sender!=p.inspector:raise gl.vm.UserError(f'{ERR} Only the named inspector may sign')
+  if not p.recipient_statement:raise gl.vm.UserError(f'{ERR} Recipient must sign first')
+  if p.inspector_statement:raise gl.vm.UserError(f'{ERR} Inspection already frozen')
+  p.inspector_statement=json.dumps({'passes':bool(passes),'observedHash':clean(observed_hash,100),'findings':[clean(x,300) for x in findings[:12] if clean(x,300)],'signer':sender},separators=(',',':'),sort_keys=True);p.status='READY_FOR_COUNCIL';self.pacts[pact_id]=p
+ @gl.public.write
+ def convene_counterseal(self,pact_id:str)->None:
+  p=self._pact(pact_id)
+  if p.status!='READY_FOR_COUNCIL':raise gl.vm.UserError(f'{ERR} Both independent statements required')
+  obligations=json.loads(p.obligations);recipient=json.loads(p.recipient_statement);inspector=json.loads(p.inspector_statement);delivery_hash=p.delivery_hash
   def evaluate():
-   missing=[];mismatch=[];verified=[];manifest_ok=False;attestation_ok=False;ms='';ats=''
-   try:
-    ms=gl.nondet.web.get(manifest_url).body.decode('utf-8');m=json.loads(ms);offered=m.get('requirements',[]);manifest_ok=True
-    if m.get('recordTitle')!=title:mismatch.append('MANIFEST_TITLE')
-   except Exception:offered=[];missing.append('MANIFEST_UNAVAILABLE')
-   try:
-    ats=gl.nondet.web.get(url).body.decode('utf-8');a=json.loads(ats);accepted=a.get('acceptedRequirements',[]);attestation_ok=True
-    if a.get('recordTitle')!=title:mismatch.append('ATTESTATION_TITLE')
-   except Exception:accepted=[];missing.append('ATTESTATION_UNAVAILABLE')
-   for req in requirements:
-    if req not in offered:missing.append(req+'|MANIFEST_MISSING')
-    elif req not in accepted:missing.append(req+'|RECIPIENT_MISSING')
-    else:verified.append(req)
-   for req in accepted:
-    if req not in offered:mismatch.append(req+'|UNDECLARED_ACCEPTANCE')
-   return json.dumps({'manifest_ok':manifest_ok,'attestation_ok':attestation_ok,'missing':sorted(set(missing)),'mismatched':sorted(set(mismatch)),'verified':sorted(set(verified)),'manifest':ms[:2400],'attestation':ats[:2400]},separators=(',',':'),sort_keys=True)
-  r=json.loads(gl.eq_principle.strict_eq(evaluate));final=custody_gate(r['missing'],r['mismatched'],r['manifest_ok'],r['attestation_ok'])
-  x.attestation_url=url;x.status=final;self.transfers[transfer_id]=x
-  self.receipts[transfer_id]=Receipt(transfer_id,final,dump(r['missing']),dump(r['mismatched']),dump(r['verified']),'Exact frozen requirements were compared across the origin manifest and independent recipient attestation.',u256(100 if final=='RECEIVED' else 70),x.owner,recipient,r['manifest'],r['attestation'])
+   exceptions=list(recipient['exceptions'])+list(inspector['findings'])
+   if recipient['receivedHash']!=delivery_hash:exceptions.append('RECIPIENT_HASH_MISMATCH')
+   if inspector['observedHash']!=delivery_hash:exceptions.append('INSPECTOR_HASH_MISMATCH')
+   gate=counterseal_gate(True,True,recipient['accepts'],inspector['passes'],exceptions);satisfied=list(obligations) if gate=='COUNTERSEALED' else [];rationale='Three bound wallets signed the same immutable delivery and every frozen obligation passed.' if gate=='COUNTERSEALED' else 'A refusal, inspection finding, or delivery-hash mismatch blocked the counterseal.'
+   return json.dumps({'gate':gate,'satisfied':satisfied,'exceptions':sorted(set(exceptions)),'rationale':rationale,'confidence':100},separators=(',',':'),sort_keys=True)
+  r=json.loads(gl.eq_principle.strict_eq(evaluate));p.status=r['gate'];self.pacts[pact_id]=p;self.verdicts[pact_id]=Verdict(pact_id,r['gate'],json.dumps(r['satisfied']),json.dumps(r['exceptions']),r['rationale'],u256(r['confidence']),p.issuer,p.recipient,p.inspector)

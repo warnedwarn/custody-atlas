@@ -13,9 +13,10 @@ def submit(fn):
  raise last
 def wait_final(client,tx):
  for _ in range(90):
-  status=client.provider.make_request('gen_getTransactionStatus',[{'txId':tx}])['result']['status']
-  if status in ('Accepted','Finalized'):return status
-  if status in ('Undetermined','Canceled','ValidatorsTimeout','LeaderTimeout'):raise RuntimeError(f'{tx} ended as {status}')
+  result=client.provider.make_request('gen_getTransactionStatus',[tx])['result'];status=result.get('status') if isinstance(result,dict) else result
+  status=str(status).upper()
+  if status in ('ACCEPTED','FINALIZED'):return status
+  if status in ('UNDETERMINED','CANCELED','VALIDATORSTIMEOUT','LEADERTIMEOUT'):raise RuntimeError(f'{tx} ended as {status}')
   time.sleep(10)
  raise TimeoutError(tx)
 def main():

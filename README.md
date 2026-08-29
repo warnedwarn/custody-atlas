@@ -61,6 +61,8 @@ Call `get_transfer`. The response is the receipt: source snapshots, requirement 
 The interface is configured with `NEXT_PUBLIC_CONTRACT_ADDRESS`. Use the repository tests and GenVM lint before moving a new build onto Bradbury.
 
 **Atlas coordinate**  
-Bradbury · `0x2d2277BB368726C9535636BB1a2F174e38e67325`
+StudioNet · `0xC565089319D3363A6F6e6fCD707D60EbCF2f85fC`
+
+The release gate never treats two non-empty pages as proof. Validators decode both counterparty records, compare every frozen requirement, reject undeclared acceptance, and persist the exact manifest and attestation snapshots. The live smoke workflow proved three exact matches, zero gaps, zero mismatches, and independent origin/recipient wallets.
 
 > A transfer is complete only when the destination can prove what it accepted.

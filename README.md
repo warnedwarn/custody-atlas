@@ -56,9 +56,9 @@ Call `get_transfer`. The response is the receipt: source snapshots, requirement 
 - `contracts/` contains the custody state machine.
 - `frontend/` renders a route-oriented operations surface.
 - `tests/` exercises partial delivery, unreachable evidence, disagreement, and complete receipt.
-- `scripts/` handles Bradbury release and post-deployment checks.
+- `scripts/` handles StudioNet release and post-deployment checks.
 
-The interface is configured with `NEXT_PUBLIC_CONTRACT_ADDRESS`. Use the repository tests and GenVM lint before moving a new build onto Bradbury.
+The interface is configured with `NEXT_PUBLIC_CONTRACT_ADDRESS`. Use the repository tests and GenVM lint before moving a new build onto StudioNet.
 
 **Atlas coordinate**  
 StudioNet · `0xC565089319D3363A6F6e6fCD707D60EbCF2f85fC`

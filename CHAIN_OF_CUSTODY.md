@@ -22,4 +22,4 @@ GenLayer validators authenticate the manifest independently. That matters becaus
 
 A missing checksum, unsigned receiving note, or unavailable manifest does not disappear behind a green status. The atlas draws it as a break in the route. No asset is transferred by this contract; it records whether custody can be responsibly claimed.
 
-The Bradbury location of this particular atlas is stored in `atlas-coordinate.json` as a coordinate, plot transaction, map, surveyor, and route rule.
+The StudioNet location of this atlas is recorded in the README together with its verified plot and acknowledgement transactions.
